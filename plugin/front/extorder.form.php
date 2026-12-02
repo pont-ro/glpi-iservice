@@ -107,7 +107,7 @@ if (!empty($mass_action_change_status)) {
     $extOrder->check(-1, CREATE, $post);
 
     if (($newID = $extOrder->add($post)) !== false) {
-        Event::log($newID, "extorders", 4, "plugin_iservice_order", sprintf(__('%1$s adds the item %2$s'), $_SESSION["glpiname"], $post["name"]));
+        Event::log($newID, "extorders", 4, "plugin_iservice_order", sprintf(__('%1$s adds the item %2$s'), $_SESSION["glpiname"], $newID));
         Html::redirect($extOrder->getFormURL() . "?id=" . $newID);
     }
 

@@ -17,6 +17,8 @@ class PluginIserviceIntOrder extends CommonDBTM
     static $rightname     = 'plugin_iservice_intorder';
     protected $usenotepad = true;
 
+    const MIN_AMOUNT = 0; // The ordered amount must be strictly greater than this value.
+
     public static function getTypeName($nb = 0)
     {
         return _tn('Internal order', 'Internal orders', $nb);
@@ -34,6 +36,11 @@ class PluginIserviceIntOrder extends CommonDBTM
 
     public function prepareInputForUpdate($input)
     {
+        if (array_key_exists('amount', $input) && (!is_numeric($input['amount']) || $input['amount'] <= self::MIN_AMOUNT)) {
+            Session::addMessageAfterRedirect('Cantitatea trebuie să fie un număr mai mare decât ' . self::MIN_AMOUNT . '.', false, ERROR);
+            return false;
+        }
+
         if (empty($this->fields['users_id']) && !isset($input['users_id'])) {
             $input['users_id'] = $_SESSION['glpiID'];
         }
