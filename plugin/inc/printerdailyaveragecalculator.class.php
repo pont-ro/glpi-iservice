@@ -34,7 +34,7 @@ class PluginIservicePrinterDailyAverageCalculator
             self::updateDailyAverages();
             $task->log("Printer Daily Averages calculation done successfully");
             return 1;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $task->log("Printer Daily Averages calculation failed: " . $e->getMessage());
             return -1;
         }

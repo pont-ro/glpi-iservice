@@ -9,6 +9,7 @@ use PluginIservicePrinter;
 use PluginIservicePrinterDailyAverageCalculator;
 use PluginIserviceDB;
 use PluginFieldsPrinterprintercustomfield;
+use Toolbox;
 
 class PrinterCounters extends PluginIserviceViewPrinter
 {
@@ -22,7 +23,12 @@ class PrinterCounters extends PluginIserviceViewPrinter
     protected function refreshCacheFile($file_name): ?array
     {
         // Save the recalculated daily averages first, so the rebuilt cache uses them.
-        PluginIservicePrinterDailyAverageCalculator::updateDailyAverages();
+        // A failure is logged and the cache is rebuilt with the previously saved averages.
+        try {
+            PluginIservicePrinterDailyAverageCalculator::updateDailyAverages();
+        } catch (\Throwable $e) {
+            Toolbox::logInFile('iservice', "PrinterCounters: daily averages update failed: " . $e->getMessage() . "\n", true, false);
+        }
 
         return parent::refreshCacheFile($file_name);
     }
