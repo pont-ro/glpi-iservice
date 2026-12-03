@@ -30,6 +30,22 @@ class PluginIservicePrinterDailyAverageCalculator
             return -2;
         }
 
+        try {
+            self::updateDailyAverages();
+            $task->log("Printer Daily Averages calculation done successfully");
+            return 1;
+        } catch (\Throwable $e) {
+            $task->log("Printer Daily Averages calculation failed: " . $e->getMessage());
+            return -1;
+        }
+    }
+
+    /**
+     * Recalculates and saves the daily averages of active black-and-white and color printers.
+     * Used by the cron task and by the PrinterCounters view on every cache rebuild.
+     */
+    public static function updateDailyAverages(): void
+    {
         global $DB;
         $blackWhitePrinterType = IserviceToolBox::getIdentifierByAttribute('PrinterType', 'alb-negru');
         $colorPrinterType      = IserviceToolBox::getIdentifierByAttribute('PrinterType', 'color');
@@ -50,14 +66,7 @@ class PluginIservicePrinterDailyAverageCalculator
                 )
             )";
 
-        try {
-            $DB->doQuery($sql);
-            $task->log("Printer Daily Averages calculation done successfully");
-            return 1;
-        } catch (\Exception $e) {
-            $task->log("Printer Daily Averages calculation failed: " . $e->getMessage());
-            return -1;
-        }
+        $DB->doQuery($sql);
     }
 
 }

@@ -6,8 +6,10 @@ namespace GlpiPlugin\Iservice\Views;
 use GlpiPlugin\Iservice\Utils\ToolBox as IserviceToolBox;
 use GlpiPlugin\Iservice\Views\Printers as PluginIserviceViewPrinter;
 use PluginIservicePrinter;
+use PluginIservicePrinterDailyAverageCalculator;
 use PluginIserviceDB;
 use PluginFieldsPrinterprintercustomfield;
+use Toolbox;
 
 class PrinterCounters extends PluginIserviceViewPrinter
 {
@@ -16,6 +18,19 @@ class PrinterCounters extends PluginIserviceViewPrinter
     public function getHeadingLevel()
     {
         return 4;
+    }
+
+    protected function refreshCacheFile($file_name): ?array
+    {
+        // Save the recalculated daily averages first, so the rebuilt cache uses them.
+        // A failure is logged and the cache is rebuilt with the previously saved averages.
+        try {
+            PluginIservicePrinterDailyAverageCalculator::updateDailyAverages();
+        } catch (\Throwable $e) {
+            Toolbox::logInFile('iservice', "PrinterCounters: daily averages update failed: " . $e->getMessage() . "\n", true, false);
+        }
+
+        return parent::refreshCacheFile($file_name);
     }
 
     public static function getDailyAverageDisplay($column, $row_data): string
@@ -43,7 +58,6 @@ class PrinterCounters extends PluginIserviceViewPrinter
         $class = 'pointer';
         if (empty($data['dailyAverage'])) {
             $title                = "Nu există tickete suficiente pentru calcul";
-            $data['dailyAverage'] = 100;
             $row_data["c$column"] = '?';
         } elseif (abs($row_data[$column] - $data['dailyAverage']) > $row_data[$column] * 0.25) {
             $class .= " average-alert";
@@ -53,19 +67,7 @@ class PrinterCounters extends PluginIserviceViewPrinter
 
         $class .= " {$column}_link_$row_data[printer_id]";
 
-        global $CFG_PLUGIN_ISERVICE;
-        if (self::inProfileArray('tehnician', 'admin', 'super-admin')) {
-            $result  = "<a id='{$column}_link_$row_data[printer_id]_$row_data[consumable_type]' class='$class' onclick='$(\"#{$column}_span_$row_data[printer_id]_$row_data[consumable_type]\").show();$(this).hide();' title='$title'>{$row_data[$column]}</a>";
-            $result .= "<span id='{$column}_span_$row_data[printer_id]_$row_data[consumable_type]' style='display:none; white-space: nowrap;'>";
-            $result .= "<input id='{$column}_edit_$row_data[printer_id]_$row_data[consumable_type]' class='{$column}_edit_$row_data[printer_id]' style='width:2em;' type='text' value='$data[dailyAverage]' />&nbsp;";
-            $result .= "<i class='fa fa-check-circle' onclick='setDailyAverage(\"$CFG_PLUGIN_ISERVICE[root_doc]/ajax/managePrinter.php?operation=set_$column\", $row_data[printer_id], $(\"#{$column}_edit_$row_data[printer_id]_$row_data[consumable_type]\").val(), \"{$column}\", \"_$row_data[consumable_type]\");' style='color:green'></i>&nbsp;";
-            $result .= "<i class='fa fa-times' onclick='$(\"#{$column}_link_$row_data[printer_id]_$row_data[consumable_type]\").show();$(\"#{$column}_span_$row_data[printer_id]_$row_data[consumable_type]\").hide();'></i>";
-            $result .= "</span><br/>";
-        } else {
-            $result = "<a id='{$column}_link_$row_data[printer_id]_$row_data[consumable_type]' class='$class' onclick='return false;' title='$title'>{$row_data[$column]}</a>";
-        }
-
-        return $result;
+        return "<a id='{$column}_link_$row_data[printer_id]_$row_data[consumable_type]' class='$class' onclick='return false;' title='$title'>{$row_data[$column]}</a>";
     }
 
     public static function getUsageCoefficientDisplay($column, $row_data): string
@@ -135,21 +137,6 @@ class PrinterCounters extends PluginIserviceViewPrinter
 
     protected function getSettings(): array
     {
-        if (IserviceToolBox::getInputVariable('mass_action_update_daily_averages')) {
-            $printer_customfields = new PluginFieldsPrinterprintercustomfield();
-            foreach (IserviceToolBox::getArrayInputVariable('item')['printer'] ?? [] as $printer_id => $update) {
-                if (!$update || !PluginIserviceDB::populateByItemsId($printer_customfields, $printer_id)) {
-                    continue;
-                }
-
-                $dba = PluginIserviceDB::getQueryResult("SELECT getPrinterDailyAverage($printer_id, 0) dba")[0]['dba'];
-                $dca = PluginIserviceDB::getQueryResult("SELECT getPrinterDailyAverage($printer_id, 1) dca")[0]['dca'];
-                $printer_customfields->update(['id' => $printer_customfields->getID(), 'daily_bk_average_field' => $dba, 'daily_color_average_field' => $dca]);
-            }
-
-            $this->force_refresh = true;
-        }
-
         if (IserviceToolBox::getInputVariable('mass_action_update_usage_coefficients')) {
             $printer_customfields = new PluginFieldsPrinterprintercustomfield();
             $item_values          = IserviceToolBox::getArrayInputVariable('item_values')['printer'];
@@ -169,11 +156,6 @@ class PrinterCounters extends PluginIserviceViewPrinter
         $settings['name']                      = _t('Printer counters') . " care " . PluginIservicePrinter::getCMConditionForDisplay();
         $settings['enable_refresh']            = true;
         $settings['mass_actions']              = [
-            'update_daily_averages' => [
-                'caption' => 'Modifică mediile zilnice + reîmprospătează',
-                'action' => 'views.php?view=PrinterCounters',
-                'onClick' => 'if (confirm("' . _t('Warning! This operation will block the database for 5 minutes! Proceed?') . '") !== true) { return false; }',
-            ],
             'group_read_extended' => [
                 'caption' => _t('Global read counter extended'),
                 'action' => 'views.php?view=GlobalReadCounter',

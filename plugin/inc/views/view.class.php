@@ -1471,7 +1471,7 @@ class View extends \CommonGLPI
     {
         $cache_data    = $this->getCachedData();
         $force_refresh = empty($this->force_refresh) ? IserviceToolBox::getInputVariable('cache_refresh') : $this->force_refresh;
-        if (empty($this->ignore_control_hash) && ($cache_data['control_hash'] ?? '' != $this->control_hash)) {
+        if (empty($this->ignore_control_hash) && (($cache_data['control_hash'] ?? '') != $this->control_hash)) {
             $force_refresh = true;
         }
 
